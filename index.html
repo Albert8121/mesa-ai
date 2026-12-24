@@ -1,0 +1,209 @@
+<!doctype html>
+<html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Mesa</title>
+<style>
+*{box-sizing:border-box}body{--ink:#172d43;--accent:#3157c6;--bg:#f3f6fb;margin:0;color:var(--ink);background:var(--bg);font:16px/1.5 system-ui}
+body.food{--ink:#302f20;--accent:#375945;--bg:#faf6ec}
+main{max-width:1090px;margin:auto;padding:0 5% 60px}header,.row,footer{display:flex;align-items:center;justify-content:space-between;gap:14px}
+header{border-bottom:1px solid #192c3526;padding:24px 0;font-weight:750;font-size:20px;letter-spacing:-.6px}
+small{font:600 12px system-ui;letter-spacing:1px;color:var(--accent)}
+h1{font-size:clamp(34px,5vw,54px);line-height:1.08;letter-spacing:-2px;margin:12px 0}
+.food h1,.food h2{font-family:Georgia,serif;font-weight:normal}
+.hero{margin:38px 0 28px}button,input,textarea,select{font:inherit;border-radius:10px;border:1px solid #283b4426;padding:12px;background:white;color:inherit}
+button{cursor:pointer;font-weight:600;font-size:14px}button:hover{filter:brightness(.94)}.primary{background:var(--accent);color:white;padding:13px 20px}
+input,textarea,select{width:100%;min-width:0}select{width:auto;max-width:46%}
+#cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(265px,100%),1fr));gap:16px;margin:18px 0}
+article{background:white;border:1px solid #283b441c;border-radius:18px;overflow:hidden;display:flex;flex-direction:column;overflow-wrap:anywhere}
+section{padding:21px;display:flex;flex-direction:column;flex:1}
+h2{font-size:23px;line-height:1.2;letter-spacing:-.6px;margin:12px 0 8px}
+p{margin:0 0 20px;white-space:pre-wrap;color:#54605d;font-size:15px}
+footer{margin-top:auto;border-top:1px solid #283b441a;padding-top:10px}
+footer button{border:0;padding:6px 0;color:var(--accent)}footer button+button{color:#974236}
+.cover{height:128px;display:grid;place-items:center;font-size:68px}
+dialog{border:none;border-radius:18px;padding:25px;width:min(440px,92vw);color:inherit}dialog::backdrop{background:#10233366}
+label{display:block;margin:15px 0;font-size:14px;font-weight:600}label>*{display:block;margin-top:5px;font-weight:400}
+#empty{text-align:center;padding:36px 12px;border:1px dashed #728299;border-radius:16px}
+@media(max-width:580px){.hero{align-items:start;flex-direction:column}header{font-size:17px}.row{gap:8px}select{padding:12px 4px}small{font-size:10px}}
+main{max-width:1190px}header b{font: bold 32px Georgia;letter-spacing:-2px}
+.layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(290px,34%);gap:26px;align-items:start}
+aside{background:#fffdf7;border:1px solid #d6dbce;border-radius:20px;padding:18px;position:sticky;top:16px}
+aside h2{margin:0}aside small{letter-spacing:0}
+#chat{height:320px;overflow:auto;margin:16px 0}
+#chat p{padding:12px 14px;border-radius:15px 15px 15px 2px;background:#eef0e6;color:#283c2b;overflow-wrap:anywhere;margin-bottom:10px}
+#chat .mine{background:#365643;color:white;border-radius:15px 15px 2px 15px;margin-left:20px}
+aside textarea,aside select{width:100%;max-width:100%;font-size:14px}
+#send{width:100%}button:disabled{opacity:.55;cursor:wait}
+#cards{grid-template-columns:repeat(2,minmax(0,1fr))}
+details{margin-bottom:14px}summary{cursor:pointer;color:#375945;font-weight:600}
+details p{margin:10px 0}footer{gap:5px}footer button{font-size:13px}
+#reset{font-size:12px;padding:7px}#setup{font-size:14px;overflow-wrap:anywhere}
+#editor select{max-width:100%;width:100%}
+@media(max-width:920px){.layout{grid-template-columns:1fr}aside{position:static}}
+@media(max-width:620px){#cards{grid-template-columns:1fr}header b{font-size:26px}}
+#empty:empty{display:none}
+</style>
+<body class="food"><main>
+<header><b>Mesa.</b><a href="#assistant" style="color:#375945;font-size:15px">Ir al chat ↓</a></header>
+<div class="row hero"><div><small id="count"></small><h1>Mi recetario</h1></div><button class="primary" id="add">＋ Nueva receta</button></div>
+<div class="layout"><div>
+<div class="row"><input type="search" id="query" aria-label="Buscar" placeholder="Receta o ingrediente"><select id="filter" aria-label="Categoría"><option value="">Todas</option></select></div>
+<div id="cards"></div><p id="empty"></p></div>
+<aside id="assistant">
+<div class="row"><h2>En la cocina</h2><button id="reset">Nuevo chat</button></div>
+<small id="status" role="status">Conectando con Ollama…</small>
+<div id="setup" hidden><p>Instala Ollama, abre Preparar_IA.bat y espera a que termine la descarga.</p><button id="retry">Comprobar conexión</button></div>
+<label>Receta para el chat<select id="context"><option value="">Sin receta</option></select></label>
+<div id="chat" aria-live="polite"></div>
+<form id="ask"><textarea id="question" maxlength="1200" rows="3" required aria-label="Pregunta" placeholder="¿Qué puedo preparar con arroz y calabacita?"></textarea>
+<button class="primary" id="send" disabled>Enviar</button></form>
+</aside></div></main>
+<dialog id="modal"><form id="editor"><h2 id="heading"></h2>
+<label>Nombre<input required name="title" maxlength="80" autofocus></label>
+<label>Categoría<select name="category"></select></label>
+<label>Ingredientes<textarea name="ingredients" rows="4" maxlength="4000" required></textarea></label>
+<label>Preparación<textarea name="steps" rows="5" maxlength="4000" required></textarea></label>
+<div class="row"><button type="button" id="cancel">Cancelar</button><button class="primary">Guardar</button></div>
+</form></dialog>
+<script>
+const $ = id => document.getElementById(id);
+const form = $('editor');
+const categories = ['Desayuno','Comida','Cena','Postre'];
+let recipes=[], current=null, historyText=[], busy=false, ready=false;
+for(const name of categories){
+  form.elements.category.add(new Option(name,name));
+  $('filter').add(new Option(name,name));
+}
+function node(parent,tag,text=''){
+  const el=document.createElement(tag);
+  el.textContent=text;
+  parent.append(el);
+  return el;
+}
+async function api(path,method='GET',data){
+  const response=await fetch('/api/'+path,{
+    method,headers:{'Content-Type':'application/json','X-Mesa':'1'},body:JSON.stringify(data)
+  });
+  const result=await response.json();
+  if(!response.ok) throw Error(result.error||'No se pudo completar la operación.');
+  return result;
+}
+async function load(){
+  recipes=await api('recipes');
+  const previous=$('context').value;
+  $('context').replaceChildren(new Option('Sin receta',''));
+  recipes.forEach(r=>$('context').add(new Option(r.title,r.id)));
+  $('context').value=recipes.some(r=>String(r.id)===previous)?previous:'';
+  if(previous!==$('context').value) resetChat();
+  render();
+}
+function edit(recipe){
+  current=recipe?.id??null;
+  form.reset();
+  $('heading').textContent=recipe?'Editar receta':'Nueva receta';
+  if(recipe) for(const key of ['title','category','ingredients','steps']) form.elements[key].value=recipe[key];
+  $('modal').showModal();
+}
+const clean=s=>s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
+function render(){
+  const term=clean($('query').value.trim());
+  const category=$('filter').value;
+  const shown=recipes.filter(r=>(!category||r.category===category)&&clean(r.title+' '+r.ingredients).includes(term));
+  $('count').textContent=shown.length+' DE '+recipes.length+' RECETAS';
+  $('cards').replaceChildren();
+  $('empty').textContent=shown.length?'':recipes.length?'Prueba con otro ingrediente.':'Agrega tu primera receta.';
+  for(const r of shown){
+    const card=node($('cards'),'article');
+    const i=categories.indexOf(r.category);
+    const cover=node(card,'div',['🥣','🍝','🌮','🍓'][i]);
+    cover.className='cover';
+    cover.style.background=['#f7dfae','#efb39b','#ccd9b5','#eac6ce'][i];
+    const body=node(card,'section');
+    node(body,'small',r.category.toUpperCase());
+    node(body,'h2',r.title);
+    node(body,'p',r.ingredients);
+    const detail=node(body,'details');
+    node(detail,'summary','Preparación');
+    node(detail,'p',r.steps);
+    const buttons=node(body,'footer');
+    node(buttons,'button','Consultar IA').onclick=()=>{
+      if(busy) return alert('Espera a que termine la respuesta.');
+      if($('context').value!==String(r.id)){
+        $('context').value=r.id;
+        resetChat();
+      }
+      $('assistant').scrollIntoView({block:'start'});
+      $('question').focus({preventScroll:true});
+    };
+    node(buttons,'button','Editar').onclick=()=>edit(r);
+    node(buttons,'button','Eliminar').onclick=async()=>{
+      if(!confirm('¿Eliminar '+r.title+'?')) return;
+      try{await api('recipes/'+r.id,'DELETE');await load();}
+      catch(e){alert(e.message);}
+    };
+  }
+}
+form.onsubmit=async event=>{
+  event.preventDefault();
+  try{
+    const data=Object.fromEntries(new FormData(form));
+    await api(current?'recipes/'+current:'recipes',current?'PUT':'POST',data);
+    $('query').value=$('filter').value='';
+    $('modal').close();
+    await load();
+  }catch(e){alert(e.message);}
+};
+function bubble(text,mine=false){
+  const el=node($('chat'),'p',text);
+  if(mine) el.className='mine';
+  $('chat').scrollTop=$('chat').scrollHeight;
+  return el;
+}
+function resetChat(){
+  historyText=[];
+  $('chat').replaceChildren();
+  bubble($('context').value?'¿Quieres cambiar un ingrediente o ajustar las porciones de esta receta?':'Cuéntame qué tienes en la cocina y para cuántas personas vas a cocinar.');
+}
+async function check(){
+  try{
+    const info=await api('status');
+    ready=info.ready;
+    $('status').textContent=ready?'IA local conectada · '+info.model:'IA sin conectar · '+info.model;
+  }catch{ready=false;$('status').textContent='El servidor local no responde.';}
+  $('setup').hidden=ready;
+  $('send').disabled=!ready||busy;
+}
+$('ask').onsubmit=async event=>{
+  event.preventDefault();
+  const text=$('question').value.trim();
+  if(!text||busy||!ready) return;
+  busy=true;
+  $('reset').disabled=$('context').disabled=$('send').disabled=true;
+  $('question').value='';
+  bubble(text,true);
+  const pending=bubble('Pensando…');
+  try{
+    // Con tres turnos basta para seguir el hilo sin cargar todo el chat.
+    const messages=[...historyText.slice(-6),text];
+    const result=await api('chat','POST',{recipe:Number($('context').value)||null,messages});
+    historyText=[...messages,result.answer];
+    pending.remove();
+    bubble(result.answer);
+  }catch(e){
+    pending.textContent=e.message;
+    if(!$('question').value) $('question').value=text;
+    await check();
+  }finally{
+    busy=false;
+    $('reset').disabled=$('context').disabled=false;
+    $('send').disabled=!ready;
+  }
+};
+$('context').onchange=$('reset').onclick=resetChat;
+$('retry').onclick=check;
+$('add').onclick=()=>edit();
+$('cancel').onclick=()=>$('modal').close();
+$('query').oninput=$('filter').onchange=render;
+resetChat();
+check();
+load().catch(()=>{$('empty').textContent='Abre Iniciar.bat y usa la dirección que aparece en la terminal.';});
+</script></body></html>
